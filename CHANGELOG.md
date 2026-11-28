@@ -9,6 +9,7 @@
 ## [Unreleased]
 
 ### Added
+- `createDialogKit<State, Id, Keys, Contract>()`: связывает типы диалога один раз и отдаёт хелперы `win` и `dialog`. Убирает дублирование дженериков между `defineWindow` и `defineDialog`.
 - Контракт диалога: необязательный дженерик `{ start, result }` в `defineDialog`. `onEnter` получает типизированный `startData` четвёртым аргументом, `onDialogResult` — типизированный результат. Без контракта поведение прежние (`unknown`).
 
 ## [0.3.0] — 2026-11-27

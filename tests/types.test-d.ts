@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  createDialogKit,
   defineDialog,
   defineWindow,
   type DialogContext,
@@ -110,5 +111,42 @@ describe("контракт диалога", () => {
       ],
     });
     expect(true).toBe(true);
+  });
+
+  describe("createDialogKit", () => {
+    it("связывает типы один раз для win и dialog", () => {
+      const { win, dialog } = createDialogKit<
+        TestState,
+        TestId,
+        TestKeys,
+        { start: { n: number }; result: { ok: boolean } }
+      >();
+
+      const typedWin = win({
+        id: "form",
+        render: () => ({ text: "x" }),
+        inputSchema: z.string(),
+        onInput: (_ctx, _m, _t, value) => {
+          expectTypeOf(value).toEqualTypeOf<string>();
+        },
+        onEnter: (_ctx, _m, _t, startData) => {
+          expectTypeOf(startData).toEqualTypeOf<{ n: number }>();
+        },
+        onDialogResult: (_ctx, _m, _t, result) => {
+          expectTypeOf(result).toEqualTypeOf<{ ok: boolean }>();
+        },
+      });
+
+      dialog({
+        id: "kit",
+        windows: [
+          typedWin,
+          // @ts-expect-error окна с таким id в этом диалоге нет
+          { id: "nope", render: () => ({ text: "x" }) },
+        ],
+      });
+
+      expect(true).toBe(true);
+    });
   });
 });

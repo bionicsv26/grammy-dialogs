@@ -113,14 +113,14 @@ ctx.data      // состояние активного диалога (ссыл�
 ```ts
 {
   id: 'ask_name',
-  render: (ctx, t) => ({ text, keyboard }),   // обязателен
+  render: (ctx, t) => ({ text, keyboard }),      // обязателен
   actions: { /* обработчики inline-кнопок */ },
-  onInput: (ctx, m, t, value) => {},          // приём текста
-  onEnter: (ctx, m, t) => {},                 // вход в окно: можно менять состояние
-  inputSchema: z.string().min(2),             // валидация
-  formatter: (raw) => raw.trim(),             // нормализация до валидации
-  guard: (ctx) => boolean | windowId,         // доступ / редирект
-  onDialogResult: (ctx, m, t, result) => {},  // возврат из поддиалога
+  onInput: (ctx, m, t, value) => {},             // приём текста
+  onEnter: (ctx, m, t, startData) => {},         // вход в окно: можно менять состояние
+  inputSchema: z.string().min(2),                // валидация
+  formatter: (raw) => raw.trim(),                // нормализация до валидации
+  guard: (ctx) => boolean | windowId,            // доступ / редирект
+  onDialogResult: (ctx, m, t, result) => {},     // возврат из поддиалога
   disableBackButton: true,
 }
 ```
@@ -136,9 +136,57 @@ ctx.data      // состояние активного диалога (ссыл�
 
 Начальное состояние диалога задаётся в `defineDialog`:
 ```ts
-initialData: () => ({ answers: {} }) // фабрика вызывается на каждый запуск
-initialData: { answers: {} } // объект клонируется на каждый запуск
+initialData: () => ({ answers: {} })   // фабрика вызывается на каждый запуск
+initialData: { answers: {} }           // объект клонируется на каждый запуск
 ```
+
+### Типизация значения ввода
+
+Внутри массива окон TypeScript не выводит тип `value` из `inputSchema`. Для окон
+с вводом используй хелпер `defineWindow` — он фиксирует типы диалога и оставляет
+вывод `TValue` свободным:
+
+```ts
+const win = defineWindow<State, Id, Keys>();
+
+win({
+  id: 'ask_age',
+  render: (ctx, t) => ({ text: t('ask_age') }),
+  inputSchema: z.coerce.number().int().min(18),
+  onInput: (ctx, m, t, value) => {        // value: number
+    ctx.data.age = value;
+    return m.goTo(ctx, 'done');
+  },
+});
+```
+
+### Объявить типы один раз
+
+`createDialogKit` связывает типы диалога и отдаёт оба хелпера, чтобы не писать
+дженерики дважды:
+
+```ts
+const { win, dialog } = createDialogKit<State, Id, Keys, {
+  start: { step: number };
+  result: { answer: string };
+}>();
+
+export const myDialog = dialog({
+  id: 'my',
+  initialData: () => ({ answers: {} }),
+  windows: [
+    { id: 'home', render: (ctx, t) => ({ text: t('home') }) },
+    win({ id: 'ask', render, inputSchema, onInput }),
+  ],
+});
+```
+
+Четвёртый параметр — необязательный контракт: `onEnter` получит `startData`
+типизированным, `onDialogResult` — результат. Без него оба значения `unknown`.
+
+`defineDialog` и `defineWindow` остаются рабочими — kit это сахар над ними.
+Если в диалоге нет окон с вводом, достаточно взять из kit только `dialog`.
+
 ## Медиа
 
 ```ts

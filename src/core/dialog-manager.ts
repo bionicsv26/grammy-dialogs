@@ -280,6 +280,27 @@ export function defineWindow<
   ) => w;
 }
 
+/**
+ * Связывает типы диалога один раз и отдаёт два хелпера:
+ * `win` — окно с выводом TValue из inputSchema,
+ * `dialog` — конфиг диалога.
+ *
+ * Убирает дублирование дженериков между defineWindow и defineDialog.
+ */
+export function createDialogKit<
+  TState extends Record<string, any>,
+  TId extends string,
+  TKeys extends string = string,
+  TContract = {},
+>() {
+  return {
+    win: <TValue = unknown>(
+      w: WindowConfig<TState, TId, TKeys, TValue, TContract>,
+    ) => w,
+    dialog: (d: DialogConfig<TState, TId, TKeys, TContract>) => d,
+  };
+}
+
 export interface DialogManagerOptions<
   TState extends Record<string, any> = Record<string, any>,
   TId extends string = string,

@@ -1,7 +1,6 @@
 import { InlineKeyboard } from "grammy";
 import {
-  defineDialog,
-  defineWindow,
+  createDialogKit,
   type WindowActionHandler,
 } from "@bionicsv/grammy-dialogs";
 import type { QuizKeys } from "../translations.js";
@@ -9,6 +8,7 @@ import type { QuizKeys } from "../translations.js";
 // ─── Модель ─────────────────────────────────────────────────────────────────
 interface Question {
   id: string;
+  /** URL или file_id. В проде лучше file_id: Telegram не скачивает каждый раз. */
   image: string;
   textKey: QuizKeys;
   options: { id: string; label: string; correct: boolean }[];
@@ -62,18 +62,20 @@ type QuizResult =
 
 type Action = WindowActionHandler<QuizState, QuizId, QuizKeys>;
 
+// Типы объявлены один раз: kit связывает их для всех окон диалога.
+const { dialog } = createDialogKit<
+  QuizState,
+  QuizId,
+  QuizKeys,
+  {
+    start: { step: number };
+    result: QuizResult | undefined;
+  }
+>();
+
 // ─── Диалог ─────────────────────────────────────────────────────────────────
 export function createQuizDialog() {
-  const win = defineWindow<
-    QuizState,
-    QuizId,
-    QuizKeys,
-    {
-      start: { step: number };
-      result: QuizResult | undefined;
-    }
-  >();
-
+  // Один набор экшенов на все вопросы: обработчик читает текущий step.
   const answerActions: Record<string, Action> = {};
   for (const optId of new Set(
     QUESTIONS.flatMap((q) => q.options.map((o) => o.id)),
@@ -94,18 +96,11 @@ export function createQuizDialog() {
       m.startDialog(ctx, "quiz", { entry: "question", startData: { step: i } });
   });
 
-  return defineDialog<
-    QuizState,
-    QuizId,
-    QuizKeys,
-    {
-      start: { step: number };
-      result: QuizResult | undefined;
-    }
-  >({
+  return dialog({
     id: "quiz",
     initialData: () => ({ answers: {} }),
     windows: [
+      // ── welcome ─────────────────────────────────────────────────────────
       {
         id: "welcome",
         disableBackButton: true,
@@ -135,7 +130,8 @@ export function createQuizDialog() {
         },
       },
 
-      win({
+      // ── question (запускается поверх welcome/summary) ───────────────────
+      {
         id: "question",
         onEnter: (ctx, _m, _t, startData) => {
           ctx.data.step = startData.step;
@@ -156,8 +152,9 @@ export function createQuizDialog() {
           };
         },
         actions: answerActions,
-      }),
+      },
 
+      // ── summary ─────────────────────────────────────────────────────────
       {
         id: "summary",
         disableBackButton: true,
@@ -191,6 +188,7 @@ export function createQuizDialog() {
         },
       },
 
+      // ── result ──────────────────────────────────────────────────────────
       {
         id: "result",
         disableBackButton: true,
@@ -224,6 +222,7 @@ export function createQuizDialog() {
         },
       },
 
+      // ── confirm (вложенный запуск поверх result) ────────────────────────
       {
         id: "confirm",
         disableBackButton: true,
