@@ -39,7 +39,9 @@
       "import": "./dist/testing.js"
     }
   },
-  "workspaces": ["examples/quiz"],
+  "workspaces": [
+    "examples/quiz"
+  ],
   "publishConfig": {
     "access": "public"
   },
@@ -66,7 +68,7 @@
     "@grammyjs/storage-redis": "^2.6.0",
     "@types/node": "^26.6.5",
     "dotenv": "^18.0.9",
-    "grammy": "^1.46.0",
+    "grammy": "^1.48.0",
     "https-proxy-agent": "^9.1.0",
     "ioredis": "^6.0.0",
     "tsx": "^4.23.15",

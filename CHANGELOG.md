@@ -9,8 +9,14 @@
 ## [Unreleased]
 
 ### Added
-- `createDialogKit<State, Id, Keys, Contract>()`: связывает типы диалога один раз и отдаёт хелперы `win` и `dialog`. Убирает дублирование дженериков между `defineWindow` и `defineDialog`.
-- Контракт диалога: необязательный дженерик `{ start, result }` в `defineDialog`. `onEnter` получает типизированный `startData` четвёртым аргументом, `onDialogResult` — типизированный результат. Без контракта поведение прежние (`unknown`).
+- Контракт диалога: необязательный дженерик `{ start, result }` в `defineDialog`. `onEnter` получает типизированный `startData` четвёртым аргументом, `onDialogResult` — типизированный результат. Без контракта поведение прежнее (`unknown`).
+- `createDialogKit<State, Id, Keys, Contract>()`: связывает типы диалога один раз и отдаёт хелперы `win` и `dialog`, убирая дублирование дженериков.
+
+### Changed
+- `onEnter` получает `startData` четвёртым аргументом — можно не читать его из `ctx.frame`.
+
+### Fixed
+- Совместимость с grammy 1.48: убран импорт удалённого типа `UserFromGetMe` из тестового модуля.
 
 ## [0.3.0] — 2026-11-27
 
