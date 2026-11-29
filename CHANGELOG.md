@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-11-29
+
 ### Added
 - Контракт диалога: необязательный дженерик `{ start, result }` в `defineDialog`. `onEnter` получает типизированный `startData` четвёртым аргументом, `onDialogResult` — типизированный результат. Без контракта поведение прежнее (`unknown`).
 - `createDialogKit<State, Id, Keys, Contract>()`: связывает типы диалога один раз и отдаёт хелперы `win` и `dialog`, убирая дублирование дженериков.
@@ -91,7 +93,8 @@
 - Пример бота (`examples/bot`) и компилируемый quickstart (`examples/quickstart`), оба под `typecheck`.
 - 35 тестов ядра на Vitest с перехватом Telegram API через transformer.
 
-[Unreleased]: https://github.com/bionicsv26/grammy-dialogs/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/bionicsv26/grammy-dialogs/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/bionicsv26/grammy-dialogs/releases/tag/v0.4.0
 [0.3.0]: https://github.com/bionicsv26/grammy-dialogs/releases/tag/v0.3.0
 [0.2.0]: https://github.com/bionicsv26/grammy-dialogs/releases/tag/v0.2.0
 [0.1.0]: https://github.com/bionicsv26/grammy-dialogs/releases/tag/v0.1.0
