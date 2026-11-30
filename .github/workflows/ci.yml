@@ -4,13 +4,26 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+        grammy: ["1.46.0", "latest"]
+    name: node ${{ matrix.node }} / grammy ${{ matrix.grammy }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+
+      # Проверяем оба конца заявленного peer-диапазона ^1.46.0.
+      # Установка в корень: workspaces поднимут grammy наверх,
+      # и квиз получит ту же копию — ровно как у потребителя.
+      - name: Override grammy
+        run: npm i -D grammy@${{ matrix.grammy }}
+
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
