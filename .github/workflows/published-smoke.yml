@@ -1,0 +1,48 @@
+name: Published smoke
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Версия для проверки (например 0.4.0)"
+        required: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Resolve version
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Отдельный каталог вне репозитория: иначе импорт зарезолвится
+      # на локальный workspace, а не на опубликованный пакет.
+      - name: Install published package
+        run: |
+          mkdir -p /tmp/smoke
+          cd /tmp/smoke
+          npm init -y
+          for i in 1 2 3 4 5; do
+            npm i @bionicsv/grammy-dialogs@${{ steps.v.outputs.version }} --prefer-online && break
+            echo "Попытка $i не удалась (возможно, лаг CDN), жду 20с"
+            sleep 20
+          done
+          npm ls --depth=0
+
+      - name: Run smoke
+        run: |
+          cp scripts/smoke-published.mjs /tmp/smoke/smoke.mjs
+          cd /tmp/smoke
+          node smoke.mjs
