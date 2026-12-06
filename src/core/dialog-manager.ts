@@ -333,6 +333,17 @@ export interface DialogManagerOptions<
   negotiateLanguage?: boolean | undefined;
 }
 
+export interface RestartOptions {
+  startData?: unknown;
+  entry?: string | undefined;
+  /**
+   * Перезапустить диалог в том же сообщении, отредактировав его.
+   * По умолчанию прежнее сообщение остаётся статичной записью без клавиатуры,
+   * а диалог начинает новое.
+   */
+  reuseMessage?: boolean | undefined;
+}
+
 type AnyWindowConfig = WindowConfig<any, any, any, any, AnyContract>;
 type AnyErrorHandler = (
   error: unknown,
@@ -766,18 +777,20 @@ export class DialogManager<
   async restart(
     ctx: DialogContext<TState>,
     dialogId: string,
-    options: { startData?: unknown; entry?: string | undefined } = {},
+    options: RestartOptions = {},
   ): Promise<void> {
     try {
-      if (ctx.session.messageId && ctx.chat) {
-        await ctx.api
-          .editMessageReplyMarkup(ctx.chat.id, ctx.session.messageId, {
-            reply_markup: { inline_keyboard: [] },
-          })
-          .catch(() => {});
+      if (!options.reuseMessage) {
+        if (ctx.session.messageId && ctx.chat) {
+          await ctx.api
+            .editMessageReplyMarkup(ctx.chat.id, ctx.session.messageId, {
+              reply_markup: { inline_keyboard: [] },
+            })
+            .catch(() => {});
+        }
+        delete ctx.session.messageId;
+        delete ctx.session.messageKind;
       }
-      delete ctx.session.messageId;
-      delete ctx.session.messageKind;
       await this.resetDialog(ctx, dialogId, options);
     } catch (error) {
       await this.handleError(error, ctx);

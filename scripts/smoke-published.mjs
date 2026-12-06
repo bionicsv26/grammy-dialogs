@@ -70,4 +70,31 @@ assert.equal(typeof DialogManager, 'function');
 assert.equal(typeof createDialogKit, 'function');
 assert.equal(typeof createDialogTest, 'function');
 
-console.log('OK: kit, initialData, onEnter(startData), contract result, testing subpath');
+// ─── 4. restart с reuseMessage ──────────────────────────────────────────────
+const loop = dialog({
+  id: 'loop',
+  initialData: () => ({ n: 0 }),
+  windows: [
+    {
+      id: 'w',
+      render: (ctx) => ({ text: 'n=' + ctx.data.n }),
+      actions: {
+        bump: async (ctx, m) => { ctx.data.n += 1; await m.show(ctx); },
+        again: (ctx, m) => m.restart(ctx, 'loop', { reuseMessage: true }),
+      },
+    },
+  ],
+});
+
+const t3 = await createDialogTest({ dialogs: [loop], rootDialogId: 'loop' });
+await t3.sendText('/start');
+await t3.click('bump');
+await t3.click('again');
+
+assert.equal(
+  t3.methods().filter((m) => m === 'sendMessage').length, 1,
+  'reuseMessage должен редактировать сообщение, а не отправлять новое',
+);
+assert.equal(t3.lastText(), 'n=0', 'состояние должно сброситься');
+
+console.log('OK: kit, contract, testing subpath, reuseMessage');

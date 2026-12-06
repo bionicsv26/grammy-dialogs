@@ -1,6 +1,6 @@
 {
   "name": "@bionicsv/grammy-dialogs",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Type-safe dialog manager for grammY, inspired by aiogram-dialog",
   "keywords": [
     "grammy",

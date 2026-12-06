@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-12-06
+
+### Added
+- `RestartOptions.reuseMessage`: перезапуск диалога в том же сообщении вместо отправки нового. Найдено при переносе реального бота с aiogram — повторяющиеся сценарии копили сообщения в чате.
+
 ## [0.4.0] — 2026-11-29
 
 ### Added
@@ -93,7 +98,8 @@
 - Пример бота (`examples/bot`) и компилируемый quickstart (`examples/quickstart`), оба под `typecheck`.
 - 35 тестов ядра на Vitest с перехватом Telegram API через transformer.
 
-[Unreleased]: https://github.com/bionicsv26/grammy-dialogs/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/bionicsv26/grammy-dialogs/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/bionicsv26/grammy-dialogs/releases/tag/v0.4.1
 [0.4.0]: https://github.com/bionicsv26/grammy-dialogs/releases/tag/v0.4.0
 [0.3.0]: https://github.com/bionicsv26/grammy-dialogs/releases/tag/v0.3.0
 [0.2.0]: https://github.com/bionicsv26/grammy-dialogs/releases/tag/v0.2.0

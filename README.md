@@ -20,50 +20,67 @@ npm i @bionicsv/grammy-dialogs grammy zod
 Полный компилируемый пример — в [`examples/quickstart`](./examples/quickstart).
 
 ```ts
-import { Bot, InlineKeyboard, session } from 'grammy';
-import { z } from 'zod';
+import { Bot, InlineKeyboard, session } from "grammy";
+import { z } from "zod";
 import {
-  DialogManager, defineDialog, defineWindow, escapeHtml,
-  type DialogContext, type DialogSession,
-} from '@bionicsv/grammy-dialogs';
+  DialogManager,
+  defineDialog,
+  defineWindow,
+  escapeHtml,
+  type DialogContext,
+  type DialogSession,
+} from "@bionicsv/grammy-dialogs";
 
-interface FormState { name?: string }
-type FormId = 'greet' | 'ask_name' | 'done';
+interface FormState {
+  name?: string;
+}
+type FormId = "greet" | "ask_name" | "done";
 type Ctx = DialogContext<FormState>;
 
 const bot = new Bot<Ctx>(process.env.BOT_TOKEN!);
 bot.use(session({ initial: (): DialogSession => ({ stack: [] }) }));
 
-const manager = new DialogManager<FormState, FormId, string>({ rootDialogId: 'form' });
+const manager = new DialogManager<FormState, FormId, string>({
+  rootDialogId: "form",
+});
 const win = defineWindow<FormState, FormId, string>();
 
-manager.registerDialog(defineDialog<FormState, FormId, string>({
-  id: 'form',
-  windows: [
-    {
-      id: 'greet',
-      render: () => ({
-        text: '<b>Привет!</b>',
-        keyboard: new InlineKeyboard().text('Поехали', 'to_name'),
-      }),
-      actions: { to_name: (ctx, m) => m.goTo(ctx, 'ask_name') },
-    },
-    win({
-      id: 'ask_name',
-      render: (ctx) => ({
-        text: ctx.data.error ? `❌ ${escapeHtml(ctx.data.error)}\n\nКак тебя зовут?` : 'Как тебя зовут?',
-      }),
-      inputSchema: z.string().min(2, 'Минимум 2 символа'),
-      onInput: async (ctx, m, _t, value) => {
-        ctx.data.name = value;      // value: string — выведен из схемы
-        await m.goTo(ctx, 'done');
+manager.registerDialog(
+  defineDialog<FormState, FormId, string>({
+    id: "form",
+    windows: [
+      {
+        id: "greet",
+        render: () => ({
+          text: "<b>Привет!</b>",
+          keyboard: new InlineKeyboard().text("Поехали", "to_name"),
+        }),
+        actions: { to_name: (ctx, m) => m.goTo(ctx, "ask_name") },
       },
-    }),
-    { id: 'done', render: (ctx) => ({ text: `Привет, ${escapeHtml(ctx.data.name ?? '')}!` }) },
-  ],
-}));
+      win({
+        id: "ask_name",
+        render: (ctx) => ({
+          text: ctx.data.error
+            ? `❌ ${escapeHtml(ctx.data.error)}\n\nКак тебя зовут?`
+            : "Как тебя зовут?",
+        }),
+        inputSchema: z.string().min(2, "Минимум 2 символа"),
+        onInput: async (ctx, m, _t, value) => {
+          ctx.data.name = value; // value: string — выведен из схемы
+          await m.goTo(ctx, "done");
+        },
+      }),
+      {
+        id: "done",
+        render: (ctx) => ({
+          text: `Привет, ${escapeHtml(ctx.data.name ?? "")}!`,
+        }),
+      },
+    ],
+  }),
+);
 
-bot.command('start', (ctx) => manager.restart(ctx, 'form'));
+bot.command("start", (ctx) => manager.restart(ctx, "form"));
 bot.use(manager.middleware());
 void bot.start();
 ```
@@ -78,25 +95,55 @@ void bot.start();
 Сессия хранит **стек фреймов**. Фрейм — это запущенный диалог: его текущее окно, история окон и изолированное состояние.
 
 ```ts
-ctx.session   // служебное: stack, lang, messageId, messageKind
-ctx.frame     // активный фрейм: dialog, window, history, data, startData
-ctx.data      // состояние активного диалога (ссылка на frame.data)
+ctx.session; // служебное: stack, lang, messageId, messageKind
+ctx.frame; // активный фрейм: dialog, window, history, data, startData
+ctx.data; // состояние активного диалога (ссылка на frame.data)
 ```
 
 Состояние разных диалогов не пересекается: `questionnaire.name` и `admin.broadcastText` живут в разных фреймах.
 
 ## Навигация
 
-| Метод | Что делает |
-|---|---|
-| `goTo(ctx, windowId)` | переход внутри активного диалога, пишет историю |
-| `goTo(ctx, id, { pushHistory: false })` | переход без записи в историю |
-| `goBack(ctx)` | возврат по истории диалога |
-| `show(ctx)` | перерисовать текущее окно |
-| `startDialog(ctx, dialogId, { startData, entry })` | запустить поддиалог **поверх** текущего |
-| `done(ctx, result?)` | завершить поддиалог, вернуть результат родителю |
-| `resetDialog(ctx, dialogId)` | очистить стек и начать заново (то же сообщение) |
-| `restart(ctx, dialogId)` | то же + снять старую клавиатуру и отправить новое сообщение |
+| Метод                                              | Что делает                                                  |
+| -------------------------------------------------- | ----------------------------------------------------------- |
+| `goTo(ctx, windowId)`                              | переход внутри активного диалога, пишет историю             |
+| `goTo(ctx, id, { pushHistory: false })`            | переход без записи в историю                                |
+| `goBack(ctx)`                                      | возврат по истории диалога                                  |
+| `show(ctx)`                                        | перерисовать текущее окно                                   |
+| `startDialog(ctx, dialogId, { startData, entry })` | запустить поддиалог **поверх** текущего                     |
+| `done(ctx, result?)`                               | завершить поддиалог, вернуть результат родителю             |
+| `resetDialog(ctx, dialogId)`                       | очистить стек и начать заново (то же сообщение)             |
+| `restart(ctx, dialogId)`                           | то же + снять старую клавиатуру и отправить новое сообщение |
+
+### Перезапуск в том же сообщении
+
+По умолчанию `restart` завершает диалог: снимает клавиатуру с прежнего сообщения
+(оно остаётся в чате статичной записью) и отправляет новое. Для сценариев, которые
+пользователь проходит многократно — заявки, заказы, квизы по кругу — это копит
+сообщения в чате.
+
+`reuseMessage` перезапускает диалог, редактируя существующее сообщение:
+
+```ts
+{
+  id: 'done',
+  disableBackButton: true,
+  render: () => ({
+    text: 'Спасибо за обращение!\n\nВернуться в главное меню?',
+    keyboard: new InlineKeyboard().text('Да', 'menu'),
+  }),
+  actions: {
+    menu: (ctx, m) => m.restart(ctx, 'lead', { reuseMessage: true }),
+  },
+}
+```
+
+Состояние и история окон сбрасываются так же, как при обычном `restart` —
+фабрика `initialData` вызывается заново.
+
+Если тип сообщения меняется (текст ↔ медиа), замена происходит и с
+`reuseMessage`: прежнее сообщение удаляется, отправляется новое. При совпадающем
+типе сообщение редактируется на месте.
 
 Результат поддиалога получает **родительское окно** через статичный хук:
 
@@ -140,9 +187,13 @@ ctx.data      // состояние активного диалога (ссыл�
 делать не следует: для редиректов есть `guard`.
 
 Начальное состояние диалога задаётся в `defineDialog`:
+
 ```ts
-initialData: () => ({ answers: {} })   // фабрика вызывается на каждый запуск
-initialData: { answers: {} }           // объект клонируется на каждый запуск
+initialData: () => ({ answers: {} }); // фабрика вызывается на каждый запуск
+initialData: {
+  answers: {
+  }
+} // объект клонируется на каждый запуск
 ```
 
 ### Типизация значения ввода
@@ -155,12 +206,13 @@ initialData: { answers: {} }           // объект клонируется н
 const win = defineWindow<State, Id, Keys>();
 
 win({
-  id: 'ask_age',
-  render: (ctx, t) => ({ text: t('ask_age') }),
+  id: "ask_age",
+  render: (ctx, t) => ({ text: t("ask_age") }),
   inputSchema: z.coerce.number().int().min(18),
-  onInput: (ctx, m, t, value) => {        // value: number
+  onInput: (ctx, m, t, value) => {
+    // value: number
     ctx.data.age = value;
-    return m.goTo(ctx, 'done');
+    return m.goTo(ctx, "done");
   },
 });
 ```
@@ -171,17 +223,22 @@ win({
 дженерики дважды:
 
 ```ts
-const { win, dialog } = createDialogKit<State, Id, Keys, {
-  start: { step: number };
-  result: { answer: string };
-}>();
+const { win, dialog } = createDialogKit<
+  State,
+  Id,
+  Keys,
+  {
+    start: { step: number };
+    result: { answer: string };
+  }
+>();
 
 export const myDialog = dialog({
-  id: 'my',
+  id: "my",
   initialData: () => ({ answers: {} }),
   windows: [
-    { id: 'home', render: (ctx, t) => ({ text: t('home') }) },
-    win({ id: 'ask', render, inputSchema, onInput }),
+    { id: "home", render: (ctx, t) => ({ text: t("home") }) },
+    win({ id: "ask", render, inputSchema, onInput }),
   ],
 });
 ```
@@ -195,7 +252,12 @@ export const myDialog = dialog({
 ## Медиа
 
 ```ts
-render: () => ({ kind: 'photo', photo: fileIdOrUrl, caption: 'Подпись', keyboard })
+render: () => ({
+  kind: "photo",
+  photo: fileIdOrUrl,
+  caption: "Подпись",
+  keyboard,
+});
 ```
 
 Поддержаны `photo`, `document`, `video`, `animation`. Переходы:
@@ -207,6 +269,7 @@ render: () => ({ kind: 'photo', photo: fileIdOrUrl, caption: 'Подпись', k
 `caption` ограничен 1024 символами (о превышении пишется предупреждение в лог).
 
 ## i18n и экранирование
+
 При первом контакте язык определяется из `ctx.from.language_code` (`en-US` → `en`),
 если для него есть словарь; иначе используется `defaultLang`. Явный выбор пользователя
 кнопкой `coreCallbacks.lang(...)` всегда имеет приоритет. Отключается опцией
@@ -216,8 +279,11 @@ render: () => ({ kind: 'photo', photo: fileIdOrUrl, caption: 'Подпись', k
 
 ```ts
 new DialogManager({
-  translations: { ru: { greeting: 'Привет, {name}!' }, en: { greeting: 'Hi, {name}!' } },
-  defaultLang: 'ru',
+  translations: {
+    ru: { greeting: "Привет, {name}!" },
+    en: { greeting: "Hi, {name}!" },
+  },
+  defaultLang: "ru",
 });
 ```
 
@@ -230,45 +296,48 @@ new DialogManager({
 ## Встроенные callback'и
 
 ```ts
-coreCallbacks.back          // назад по истории
-coreCallbacks.root          // в rootDialogId
-coreCallbacks.lang('en')    // сменить язык
+coreCallbacks.back; // назад по истории
+coreCallbacks.root; // в rootDialogId
+coreCallbacks.lang("en"); // сменить язык
 ```
 
 Namespace `__dm:` зарезервирован: свои экшены с таким префиксом registration отклонит. Кнопка «Назад» добавляется автоматически, если история непуста и не стоит `disableBackButton`. `callback_data` валидируется на лимит Telegram (1–64 байта UTF-8) и при регистрации, и при рендере.
 
 ## Опции менеджера
 
-| Опция | По умолчанию | Назначение |
-|---|---|---|
-| `logger` | no-op | `{debug,info,warn,error}(message, meta?)` |
-| `translations` / `defaultLang` | core ru/en / `'ru'` | словари и запасной язык |
-| `rootDialogId` | — | куда ведёт `coreCallbacks.root` |
-| `parseMode` | `'HTML'` | `'HTML' \| 'MarkdownV2'` |
-| `maxNavigationDepth` | 10 | защита от циклов guard-редиректов |
-| `maxDialogDepth` | 8 | предел вложенности диалогов |
-| `maxHistory` | 50 | глубина стека окон |
-| `onError` | ответ `error_fallback` | обработчик ошибок диалога |
+| Опция                          | По умолчанию           | Назначение                                |
+| ------------------------------ | ---------------------- | ----------------------------------------- |
+| `logger`                       | no-op                  | `{debug,info,warn,error}(message, meta?)` |
+| `translations` / `defaultLang` | core ru/en / `'ru'`    | словари и запасной язык                   |
+| `rootDialogId`                 | —                      | куда ведёт `coreCallbacks.root`           |
+| `parseMode`                    | `'HTML'`               | `'HTML' \| 'MarkdownV2'`                  |
+| `maxNavigationDepth`           | 10                     | защита от циклов guard-редиректов         |
+| `maxDialogDepth`               | 8                      | предел вложенности диалогов               |
+| `maxHistory`                   | 50                     | глубина стека окон                        |
+| `onError`                      | ответ `error_fallback` | обработчик ошибок диалога                 |
 
 ## Testing your dialogs
 
 Диалоги тестируются без сети и без Telegram: все вызовы API перехватываются.
 
 ```ts
-import { describe, expect, it } from 'vitest';
-import { createDialogTest } from '@bionicsv/grammy-dialogs/testing';
-import { myDialog } from './my-dialog.js';
+import { describe, expect, it } from "vitest";
+import { createDialogTest } from "@bionicsv/grammy-dialogs/testing";
+import { myDialog } from "./my-dialog.js";
 
-it('приводит к экрану приветствия', async () => {
-  const t = await createDialogTest({ dialogs: [myDialog], rootDialogId: 'main' });
+it("приводит к экрану приветствия", async () => {
+  const t = await createDialogTest({
+    dialogs: [myDialog],
+    rootDialogId: "main",
+  });
 
-  await t.sendText('/start');
-  expect(t.frame()?.window).toBe('greet');
-  expect(t.lastText()).toContain('Привет');
+  await t.sendText("/start");
+  expect(t.frame()?.window).toBe("greet");
+  expect(t.lastText()).toContain("Привет");
 
-  await t.click('to_name');
-  await t.sendText('Анна');
-  expect(t.data().name).toBe('Анна');
+  await t.click("to_name");
+  await t.sendText("Анна");
+  expect(t.data().name).toBe("Анна");
 });
 ```
 
