@@ -1,5 +1,8 @@
 # grammy-dialogs
 
+[![npm](https://img.shields.io/npm/v/@bionicsv/grammy-dialogs)](https://www.npmjs.com/package/@bionicsv/grammy-dialogs)
+[![CI](https://github.com/bionicsv26/grammy-dialogs/actions/workflows/ci.yml/badge.svg)](https://github.com/bionicsv26/grammy-dialogs/actions/workflows/ci.yml)
+
 Типобезопасный менеджер диалогов для [grammY](https://grammy.dev), вдохновлённый aiogram-dialog.
 
 - **Диалог** — группа окон со своим состоянием и своим стеком навигации
