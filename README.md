@@ -1,18 +1,20 @@
+**English** | [Русский](./README.ru.md)
+
 # grammy-dialogs
 
 [![npm](https://img.shields.io/npm/v/@bionicsv/grammy-dialogs)](https://www.npmjs.com/package/@bionicsv/grammy-dialogs)
 [![CI](https://github.com/bionicsv26/grammy-dialogs/actions/workflows/ci.yml/badge.svg)](https://github.com/bionicsv26/grammy-dialogs/actions/workflows/ci.yml)
 
-Типобезопасный менеджер диалогов для [grammY](https://grammy.dev), вдохновлённый aiogram-dialog.
+Type-safe dialog manager for [grammY](https://grammy.dev), inspired by aiogram-dialog.
 
-- **Диалог** — группа окон со своим состоянием и своим стеком навигации
-- **Вложенность**: поддиалог запускается поверх, `done(result)` возвращает результат родителю
-- **Типобезопасность**: ID окон проверяются компилятором, тип значения ввода выводится из Zod-схемы
-- **i18n** с автоэкранированием подставляемых параметров, HTML по умолчанию
-- **Медиа**: фото, документы, видео, анимация — с корректными переходами к тексту и обратно
-- Guard'ы, лимиты глубины, валидация `callback_data`, инъекция логгера
+- **Dialog** — a group of windows with its own state and navigation stack
+- **Nesting**: a sub-dialog runs on top, `done(result)` returns a value to the parent
+- **Type safety**: window IDs are checked by the compiler, input value type is inferred from a Zod schema
+- **i18n** with automatic escaping of interpolated params, HTML by default
+- **Media**: photo, document, video, animation — with correct transitions to text and back
+- Guards, depth limits, `callback_data` validation, logger injection
 
-## Установка
+## Install
 
 ```bash
 npm i @bionicsv/grammy-dialogs grammy zod
@@ -20,7 +22,7 @@ npm i @bionicsv/grammy-dialogs grammy zod
 
 ## Quickstart
 
-Полный компилируемый пример — в [`examples/quickstart`](./examples/quickstart).
+A complete compilable example lives in [`examples/quickstart`](./examples/quickstart).
 
 ```ts
 import { Bot, InlineKeyboard, session } from "grammy";
@@ -55,8 +57,8 @@ manager.registerDialog(
       {
         id: "greet",
         render: () => ({
-          text: "<b>Привет!</b>",
-          keyboard: new InlineKeyboard().text("Поехали", "to_name"),
+          text: "<b>Hello!</b>",
+          keyboard: new InlineKeyboard().text("Go", "to_name"),
         }),
         actions: { to_name: (ctx, m) => m.goTo(ctx, "ask_name") },
       },
@@ -64,19 +66,19 @@ manager.registerDialog(
         id: "ask_name",
         render: (ctx) => ({
           text: ctx.data.error
-            ? `❌ ${escapeHtml(ctx.data.error)}\n\nКак тебя зовут?`
-            : "Как тебя зовут?",
+            ? `❌ ${escapeHtml(ctx.data.error)}\n\nWhat is your name?`
+            : "What is your name?",
         }),
-        inputSchema: z.string().min(2, "Минимум 2 символа"),
+        inputSchema: z.string().min(2, "At least 2 characters"),
         onInput: async (ctx, m, _t, value) => {
-          ctx.data.name = value; // value: string — выведен из схемы
+          ctx.data.name = value; // value: string — inferred from the schema
           await m.goTo(ctx, "done");
         },
       }),
       {
         id: "done",
         render: (ctx) => ({
-          text: `Привет, ${escapeHtml(ctx.data.name ?? "")}!`,
+          text: `Hello, ${escapeHtml(ctx.data.name ?? "")}!`,
         }),
       },
     ],
@@ -90,105 +92,90 @@ void bot.start();
 
 ## Examples
 
-- [`examples/bot`](./examples/bot) — анкета: текстовый ввод, валидация, вложенный выбор интересов, медиа-окно, переключение языка.
-- [`examples/quiz`](./examples/quiz) — квиз: только кнопки и картинки, накопление состояния по шагам, возврат результата из вложенного диалога, подтверждение сброса. Отдельный пакет, ставит библиотеку как внешний потребитель и тестируется через `@bionicsv/grammy-dialogs/testing`.
-- [realty-bot](https://github.com/bionicsv26/realty-bot) — бот приёма заявок на недвижимость, перенесённый с aiogram 3.19. Отдельный репозиторий, ставит библиотеку из npm как обычный потребитель. В [docs/port-notes.md](https://github.com/bionicsv26/realty-bot/blob/master/docs/port-notes.md) — разбор миграции: что исчезло из кода и какие шероховатости API нашлись.
+- [`examples/bot`](./examples/bot) — a form: text input, validation, nested interest picker, a media window, language switching.
+- [`examples/quiz`](./examples/quiz) — a quiz: buttons and images only, state accumulated across steps, a result returned from a nested dialog, reset confirmation. A separate package that installs the library as an external consumer and is tested through `@bionicsv/grammy-dialogs/testing`.
+- [realty-bot](https://github.com/bionicsv26/realty-bot) — a real lead-capture bot migrated from aiogram 3.19. Separate repository, installs the library from npm. Its [port notes](https://github.com/bionicsv26/realty-bot/blob/master/docs/port-notes.md) document what disappeared from the code and which API rough edges surfaced.
 
-## Сравнение с существующими решениями
+## Comparison with existing solutions
 
-В экосистеме grammY уже есть два способа строить многошаговые сценарии. Ниже —
-честные отличия, включая то, в чём они сильнее.
+The grammY ecosystem already offers two ways to build multi-step flows. Below are honest differences, including where they are stronger.
 
-|                        | `@grammyjs/conversations`                         | `grammy-scenes`                                   | grammY Dialogs                                          |
-| ---------------------- | ------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| Модель                 | replay-движок, линейный код                       | императивные `step`/`wait`/`label`                | декларативные окна                                      |
-| Исполнение обработчика | функция переигрывается с начала на каждом апдейте | один раз на шаг                                   | один раз на событие                                     |
-| Побочные эффекты       | требуют `conversation.external`                   | обычные                                           | обычные                                                 |
-| Состояние              | локальные переменные переживают `wait`            | `ctx.scene.session`, выбрасывается при завершении | `ctx.data`, фабрика `initialData`                       |
-| Вложенность            | вызов функцией, возврат значения                  | `scene.call`, автовозврат                         | `startDialog` / `done(result)`                          |
-| Переходы               | неявные, потоком кода                             | `goto` по метке-строке                            | `goTo` по литеральному юниону, проверяется компилятором |
-| Возврат «Назад»        | пишется руками                                    | пишется руками                                    | история окон + авто-кнопка                              |
-| Валидация ввода        | руками                                            | руками                                            | Zod, тип значения выводится из схемы                    |
-| UI                     | своё; docs предлагают `menu`/`form`               | `ctx.reply` на каждый шаг                         | одно сообщение, редактирование, медиа-переходы          |
-| i18n                   | отдельно (`@grammyjs/i18n`)                       | нет                                               | встроен, с экранированием под parseMode                 |
-| Тестирование           | своё                                              | нет харнесса                                      | публичный `@bionicsv/grammy-dialogs/testing`            |
-| Поддержка              | официальная, активная                             | последний релиз — сентябрь 2023                   | активная, 0.x                                           |
+|                   | `@grammyjs/conversations`                       | `grammy-scenes`                                      | grammY Dialogs                                     |
+| ----------------- | ----------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------- |
+| Model             | replay engine, linear code                      | imperative `step`/`wait`/`label`                     | declarative windows                                |
+| Handler execution | function replays from the start on every update | once per step                                        | once per event                                     |
+| Side effects      | must be wrapped in `conversation.external`      | ordinary                                             | ordinary                                           |
+| State             | local variables survive `wait`                  | `ctx.scene.session`, discarded on completion         | `ctx.data`, `initialData` factory                  |
+| Nesting           | function call, return value                     | `scene.call`, automatic resume                       | `startDialog` / `done(result)`                     |
+| Transitions       | implicit, via control flow                      | `goto` by string label                               | `goTo` by literal union, checked by the compiler   |
+| Going back        | written by hand                                 | written by hand                                      | window history + automatic button                  |
+| Input validation  | by hand                                         | by hand                                              | Zod, value type inferred from the schema           |
+| UI                | yours; docs suggest `menu`/`form`               | `ctx.reply` on every step                            | single message, edited in place, media transitions |
+| i18n              | separate (`@grammyjs/i18n`)                     | none                                                 | built in, escaping matches parseMode               |
+| Testing           | your own                                        | no harness                                           | public `@bionicsv/grammy-dialogs/testing`          |
+| Maintenance       | official, active                                | last release September 2023 (at the time of writing) | active, 0.x                                        |
 
-### Когда брать conversations
+### When to pick conversations
 
-Если сценарий линейный и короткий, а код читается как обычная функция —
-conversations эргономичнее. Локальные переменные переживают `wait`, состояние
-не нужно описывать явно. Это официальный плагин с большой аудиторией.
+If the flow is linear and short and the code reads like an ordinary function, conversations is more ergonomic. Local variables survive `wait`, so state needs no explicit description. It is an official plugin with a large user base.
 
-Цена — дисциплина replay: всё, что ведёт себя по-разному между переигрываниями,
-обязано быть в `external`. Забыл обернуть обращение к базе — получил повторный
-запрос при каждом апдейте.
+The price is replay discipline: anything that behaves differently between replays must live inside `external`. Forget to wrap a database call and it runs again on every update.
 
-### Когда брать grammY Dialogs
+### When to pick grammY Dialogs
 
-Когда сценарий ветвится и живёт долго: анкеты, настройки, мастера, квизы.
-Декларативные окна с проверяемыми переходами не дают маршруту расползтись,
-а ядро берёт на себя UI одного сообщения, «Назад», валидацию и i18n.
+When the flow branches and lives long: forms, settings, wizards, quizzes. Declarative windows with checked transitions keep the routing from sprawling, and the core takes care of single-message UI, "Back", validation and i18n.
 
-Replay-дисциплина не нужна: обработчик выполняется один раз.
+No replay discipline required: a handler runs exactly once.
 
-### В чём мы слабее
+### Where we are weaker
 
-- **Нет возобновления по внешнему событию.** У `grammy-scenes` есть
-  `scenes.notify(token)` и псевдо-апдейты: сцену можно продолжить из обработчика
-  очереди или HTTP-хука без chat-контекста. У нас такого нет.
-- **Нет `abort` и ленивых сцен.** У `grammy-scenes` сцену можно прервать командой
-  и собирать набор сцен в рантайме под пользователя.
-- **Параллельные сценарии в одном чате.** conversations умеет `{ parallel: true }`;
-  у нас на чат один стек диалогов.
-- **Простой линейный сценарий писать дольше.** Три вопроса подряд на
-  conversations — это десять строк без объявления окон.
-- **Версия 0.x.** API может меняться в минорных релизах.
+- **No resumption from an external event.** `grammy-scenes` has `scenes.notify(token)` and pseudo-updates: a scene can be continued from a queue worker or an HTTP hook without chat context. We have nothing like it.
+- **No `abort` or lazy scenes.** `grammy-scenes` can abort a scene on a command and assemble the scene set at runtime per user.
+- **Parallel flows in one chat.** conversations supports `{ parallel: true }`; we keep a single dialog stack per chat.
+- **A simple linear flow takes more code.** Three questions in a row is ten lines with conversations, no window declarations.
+- **Version 0.x.** The API may change in minor releases.
 
-Ссылки: [@grammyjs/conversations](https://grammy.dev/plugins/conversations),
-[grammy-scenes](https://github.com/IlyaSemenov/grammy-scenes).
+Links: [@grammyjs/conversations](https://grammy.dev/plugins/conversations), [grammy-scenes](https://github.com/IlyaSemenov/grammy-scenes).
 
-## Модель
+## Model
 
-Сессия хранит **стек фреймов**. Фрейм — это запущенный диалог: его текущее окно, история окон и изолированное состояние.
+The session holds a **stack of frames**. A frame is a running dialog: its current window, window history and isolated state.
 
 ```ts
-ctx.session; // служебное: stack, lang, messageId, messageKind
-ctx.frame; // активный фрейм: dialog, window, history, data, startData
-ctx.data; // состояние активного диалога (ссылка на frame.data)
+ctx.session; // internal: stack, lang, messageId, messageKind
+ctx.frame; // active frame: dialog, window, history, data, startData
+ctx.data; // state of the active dialog (a reference to frame.data)
 ```
 
-Состояние разных диалогов не пересекается: `questionnaire.name` и `admin.broadcastText` живут в разных фреймах.
+State of different dialogs never overlaps: `questionnaire.name` and `admin.broadcastText` live in different frames.
 
-## Навигация
+## Navigation
 
-| Метод                                              | Что делает                                                  |
-| -------------------------------------------------- | ----------------------------------------------------------- |
-| `goTo(ctx, windowId)`                              | переход внутри активного диалога, пишет историю             |
-| `goTo(ctx, id, { pushHistory: false })`            | переход без записи в историю                                |
-| `goBack(ctx)`                                      | возврат по истории диалога                                  |
-| `show(ctx)`                                        | перерисовать текущее окно                                   |
-| `startDialog(ctx, dialogId, { startData, entry })` | запустить поддиалог **поверх** текущего                     |
-| `done(ctx, result?)`                               | завершить поддиалог, вернуть результат родителю             |
-| `resetDialog(ctx, dialogId)`                       | очистить стек и начать заново (то же сообщение)             |
-| `restart(ctx, dialogId)`                           | то же + снять старую клавиатуру и отправить новое сообщение |
+| Method                                             | Effect                                                   |
+| -------------------------------------------------- | -------------------------------------------------------- |
+| `goTo(ctx, windowId)`                              | move within the active dialog, records history           |
+| `goTo(ctx, id, { pushHistory: false })`            | move without recording history                           |
+| `goBack(ctx)`                                      | go back through the dialog history                       |
+| `show(ctx)`                                        | re-render the current window                             |
+| `startDialog(ctx, dialogId, { startData, entry })` | run a sub-dialog **on top** of the current one           |
+| `done(ctx, result?)`                               | finish the sub-dialog, return a result to the parent     |
+| `resetDialog(ctx, dialogId)`                       | clear the stack and start over (same message)            |
+| `restart(ctx, dialogId)`                           | same, plus strip the old keyboard and send a new message |
+| `restart(ctx, id, { reuseMessage: true })`         | restart the dialog by **editing** the same message       |
 
-### Перезапуск в том же сообщении
+### Restarting in the same message
 
-По умолчанию `restart` завершает диалог: снимает клавиатуру с прежнего сообщения
-(оно остаётся в чате статичной записью) и отправляет новое. Для сценариев, которые
-пользователь проходит многократно — заявки, заказы, квизы по кругу — это копит
-сообщения в чате.
+By default `restart` finishes the dialog: it strips the keyboard from the previous message (which stays in the chat as a static record) and sends a new one. For flows the user repeats — leads, orders, quizzes on a loop — this piles up messages.
 
-`reuseMessage` перезапускает диалог, редактируя существующее сообщение:
+`reuseMessage` restarts the dialog by editing the existing message:
 
 ```ts
 {
   id: 'done',
   disableBackButton: true,
   render: () => ({
-    text: 'Спасибо за обращение!\n\nВернуться в главное меню?',
-    keyboard: new InlineKeyboard().text('Да', 'menu'),
+    text: 'Thanks!\n\nBack to the main menu?',
+    keyboard: new InlineKeyboard().text('Yes', 'menu'),
   }),
   actions: {
     menu: (ctx, m) => m.restart(ctx, 'lead', { reuseMessage: true }),
@@ -196,14 +183,11 @@ ctx.data; // состояние активного диалога (ссылка 
 }
 ```
 
-Состояние и история окон сбрасываются так же, как при обычном `restart` —
-фабрика `initialData` вызывается заново.
+State and window history are reset exactly as with a regular `restart` — the `initialData` factory runs again.
 
-Если тип сообщения меняется (текст ↔ медиа), замена происходит и с
-`reuseMessage`: прежнее сообщение удаляется, отправляется новое. При совпадающем
-типе сообщение редактируется на месте.
+If the message kind changes (text ↔ media), replacement still happens with `reuseMessage`: the old message is deleted and a new one sent. With a matching kind the message is edited in place.
 
-Результат поддиалога получает **родительское окно** через статичный хук:
+A sub-dialog result is received by the **parent window** through a static hook:
 
 ```ts
 {
@@ -216,49 +200,44 @@ ctx.data; // состояние активного диалога (ссылка 
 }
 ```
 
-Хук объявлен в конфиге окна, а не в сессии, поэтому переживает сериализацию в Redis.
+The hook is declared in the window config, not in the session, so it survives serialization to Redis.
 
-## Окно
+## Window
 
 ```ts
 {
   id: 'ask_name',
-  render: (ctx, t) => ({ text, keyboard }),      // обязателен
-  actions: { /* обработчики inline-кнопок */ },
-  onInput: (ctx, m, t, value) => {},             // приём текста
-  onEnter: (ctx, m, t, startData) => {},         // вход в окно: можно менять состояние
-  inputSchema: z.string().min(2),                // валидация
-  formatter: (raw) => raw.trim(),                // нормализация до валидации
-  guard: (ctx) => boolean | windowId,            // доступ / редирект
-  onDialogResult: (ctx, m, t, result) => {},     // возврат из поддиалога
+  render: (ctx, t) => ({ text, keyboard }),      // required
+  actions: { /* inline button handlers */ },
+  onInput: (ctx, m, t, value) => {},             // text input
+  onEnter: (ctx, m, t, startData) => {},         // entering the window: may mutate state
+  inputSchema: z.string().min(2),                // validation
+  formatter: (raw) => raw.trim(),                // normalization before validation
+  guard: (ctx) => boolean | windowId,            // access / redirect
+  onDialogResult: (ctx, m, t, result) => {},     // return from a sub-dialog
   disableBackButton: true,
 }
 ```
 
-Конвейер ввода: `raw → formatter → inputSchema → onInput(value)`. Ошибка форматтера или схемы показывается пользователю и **не сбрасывает** диалог. Чтобы отдать своё сообщение из форматтера, брось `InputValidationError`.
+Input pipeline: `raw → formatter → inputSchema → onInput(value)`. A formatter or schema error is shown to the user and does **not** reset the dialog. To emit your own message from a formatter, throw `InputValidationError`.
 
-`guard` — **чистый предикат**: без ответов на callback и мутаций. Он вызывается на двух гейтах — перед обработкой ввода/экшена и перед рендером.
+`guard` is a **pure predicate**: no callback answers, no mutations. It runs at two gates — before handling input/actions and before rendering.
 
-`onEnter` вызывается при каждом входе в окно (`goTo`, `goBack`, `startDialog`),
-но не при перерисовке через `show`. В отличие от `guard`, ему разрешено менять
-состояние — например, инициализировать поля из `startData`. Навигацию из него
-делать не следует: для редиректов есть `guard`.
+`onEnter` runs on every entry into the window (`goTo`, `goBack`, `startDialog`) but not on a `show` re-render. Unlike `guard`, it may mutate state — for example, initialize fields from `startData`. Do not navigate from it: use `guard` for redirects.
 
-Начальное состояние диалога задаётся в `defineDialog`:
+Initial dialog state is set in `defineDialog`:
 
 ```ts
-initialData: () => ({ answers: {} }); // фабрика вызывается на каждый запуск
+initialData: () => ({ answers: {} }); // factory called on every run
 initialData: {
   answers: {
   }
-} // объект клонируется на каждый запуск
+} // object cloned on every run
 ```
 
-### Типизация значения ввода
+### Typing the input value
 
-Внутри массива окон TypeScript не выводит тип `value` из `inputSchema`. Для окон
-с вводом используй хелпер `defineWindow` — он фиксирует типы диалога и оставляет
-вывод `TValue` свободным:
+Inside an array of windows TypeScript cannot infer the `value` type from `inputSchema`. For windows with input use the `defineWindow` helper — it fixes the dialog types and leaves `TValue` free:
 
 ```ts
 const win = defineWindow<State, Id, Keys>();
@@ -275,10 +254,9 @@ win({
 });
 ```
 
-### Объявить типы один раз
+### Declare types once
 
-`createDialogKit` связывает типы диалога и отдаёт оба хелпера, чтобы не писать
-дженерики дважды:
+`createDialogKit` binds the dialog types and returns both helpers so you don't write generics twice:
 
 ```ts
 const { win, dialog } = createDialogKit<
@@ -301,39 +279,34 @@ export const myDialog = dialog({
 });
 ```
 
-Четвёртый параметр — необязательный контракт: `onEnter` получит `startData`
-типизированным, `onDialogResult` — результат. Без него оба значения `unknown`.
+The fourth parameter is an optional contract: `onEnter` receives a typed `startData`, `onDialogResult` a typed result. Without it both are `unknown`.
 
-`defineDialog` и `defineWindow` остаются рабочими — kit это сахар над ними.
-Если в диалоге нет окон с вводом, достаточно взять из kit только `dialog`.
+`defineDialog` and `defineWindow` keep working — the kit is sugar over them. If a dialog has no input windows, taking only `dialog` from the kit is enough.
 
-## Медиа
+## Media
 
 ```ts
 render: () => ({
   kind: "photo",
   photo: fileIdOrUrl,
-  caption: "Подпись",
+  caption: "Caption",
   keyboard,
 });
 ```
 
-Поддержаны `photo`, `document`, `video`, `animation`. Переходы:
+`photo`, `document`, `video` and `animation` are supported. Transitions:
 
-- текст → текст: `editMessageText`
-- медиа → медиа: `editMessageMedia`
-- текст ↔ медиа: удаление старого сообщения и отправка нового
+- text → text: `editMessageText`
+- media → media: `editMessageMedia`
+- text ↔ media: delete the old message and send a new one
 
-`caption` ограничен 1024 символами (о превышении пишется предупреждение в лог).
+`caption` is limited to 1024 characters (exceeding it logs a warning).
 
-## i18n и экранирование
+## i18n and escaping
 
-При первом контакте язык определяется из `ctx.from.language_code` (`en-US` → `en`),
-если для него есть словарь; иначе используется `defaultLang`. Явный выбор пользователя
-кнопкой `coreCallbacks.lang(...)` всегда имеет приоритет. Отключается опцией
-`negotiateLanguage: false`.
-Не задавай `lang` в `initial` — иначе автоопределение не сработает.
-Язык проставит ядро: из `language_code`, затем кнопкой пользователя, иначе `defaultLang`.
+On first contact the language is detected from `ctx.from.language_code` (`en-US` → `en`) if a dictionary exists for it; otherwise `defaultLang` is used. An explicit choice via the `coreCallbacks.lang(...)` button always wins. Disable with `negotiateLanguage: false`.
+
+Do not set `lang` in `initial` — that breaks auto-detection. The core sets it: from `language_code`, then from the user's button, otherwise `defaultLang`.
 
 ```ts
 new DialogManager({
@@ -345,45 +318,45 @@ new DialogManager({
 });
 ```
 
-`t('greeting', { name })` **сам экранирует** подставляемые значения под текущий `parseMode` (по умолчанию HTML). Разметку в шаблонах пиши HTML: `<b>`, `<i>`, `<code>`.
+`t('greeting', { name })` **escapes interpolated values itself** for the current `parseMode` (HTML by default). Write markup in templates as HTML: `<b>`, `<i>`, `<code>`.
 
-Если собираешь текст вручную — экранируй сам: `escapeHtml(userInput)`.
+If you build text manually, escape it yourself: `escapeHtml(userInput)`.
 
-Встроенные подписи ядра (`btn_back`, `error_fallback` и др.) уже переведены на ru/en и перекрываются твоим словарём. Смена языка — кнопкой с `coreCallbacks.lang('en')`.
+Built-in core labels (`btn_back`, `error_fallback` and others) ship in ru/en and can be overridden by your dictionary. Switch language with a `coreCallbacks.lang('en')` button.
 
-## Встроенные callback'и
+## Built-in callbacks
 
 ```ts
-coreCallbacks.back; // назад по истории
-coreCallbacks.root; // в rootDialogId
-coreCallbacks.lang("en"); // сменить язык
+coreCallbacks.back; // back through history
+coreCallbacks.root; // to rootDialogId
+coreCallbacks.lang("en"); // change language
 ```
 
-Namespace `__dm:` зарезервирован: свои экшены с таким префиксом registration отклонит. Кнопка «Назад» добавляется автоматически, если история непуста и не стоит `disableBackButton`. `callback_data` валидируется на лимит Telegram (1–64 байта UTF-8) и при регистрации, и при рендере.
+The `__dm:` namespace is reserved: registration rejects your own actions with that prefix. The "Back" button is added automatically when history is non-empty and `disableBackButton` is not set. `callback_data` is validated against Telegram's limit (1–64 UTF-8 bytes) both at registration and at render time.
 
-## Опции менеджера
+## Manager options
 
-| Опция                          | По умолчанию           | Назначение                                |
-| ------------------------------ | ---------------------- | ----------------------------------------- |
-| `logger`                       | no-op                  | `{debug,info,warn,error}(message, meta?)` |
-| `translations` / `defaultLang` | core ru/en / `'ru'`    | словари и запасной язык                   |
-| `rootDialogId`                 | —                      | куда ведёт `coreCallbacks.root`           |
-| `parseMode`                    | `'HTML'`               | `'HTML' \| 'MarkdownV2'`                  |
-| `maxNavigationDepth`           | 10                     | защита от циклов guard-редиректов         |
-| `maxDialogDepth`               | 8                      | предел вложенности диалогов               |
-| `maxHistory`                   | 50                     | глубина стека окон                        |
-| `onError`                      | ответ `error_fallback` | обработчик ошибок диалога                 |
+| Option                         | Default                       | Purpose                                   |
+| ------------------------------ | ----------------------------- | ----------------------------------------- |
+| `logger`                       | no-op                         | `{debug,info,warn,error}(message, meta?)` |
+| `translations` / `defaultLang` | core ru/en / `'ru'`           | dictionaries and fallback language        |
+| `rootDialogId`                 | —                             | target of `coreCallbacks.root`            |
+| `parseMode`                    | `'HTML'`                      | `'HTML' \| 'MarkdownV2'`                  |
+| `maxNavigationDepth`           | 10                            | protection against guard redirect loops   |
+| `maxDialogDepth`               | 8                             | dialog nesting limit                      |
+| `maxHistory`                   | 50                            | window stack depth                        |
+| `onError`                      | replies with `error_fallback` | dialog error handler                      |
 
 ## Testing your dialogs
 
-Диалоги тестируются без сети и без Telegram: все вызовы API перехватываются.
+Dialogs are tested without network and without Telegram: every API call is intercepted.
 
 ```ts
 import { describe, expect, it } from "vitest";
 import { createDialogTest } from "@bionicsv/grammy-dialogs/testing";
 import { myDialog } from "./my-dialog.js";
 
-it("приводит к экрану приветствия", async () => {
+it("reaches the greeting screen", async () => {
   const t = await createDialogTest({
     dialogs: [myDialog],
     rootDialogId: "main",
@@ -391,60 +364,44 @@ it("приводит к экрану приветствия", async () => {
 
   await t.sendText("/start");
   expect(t.frame()?.window).toBe("greet");
-  expect(t.lastText()).toContain("Привет");
+  expect(t.lastText()).toContain("Hello");
 
   await t.click("to_name");
-  await t.sendText("Анна");
-  expect(t.data().name).toBe("Анна");
+  await t.sendText("Anna");
+  expect(t.data().name).toBe("Anna");
 });
 ```
 
-Доступно: `calls` / `methods()` / `lastPayload()` / `lastText()` / `lastKeyboard()`,
+Available: `calls` / `methods()` / `lastPayload()` / `lastText()` / `lastKeyboard()`,
 `session()` / `frame()` / `stack()` / `data()`, `logs`, `reset()`,
-`failNextEditNotModified()` и `failNextEdit()` для проверки путей ошибок,
-`languageCode` для проверки автоопределения языка, `setup` для своей проводки команд.
+`failNextEditNotModified()` and `failNextEdit()` for error paths,
+`languageCode` for language auto-detection, `setup` for your own command wiring.
 
-## Требования
+## Requirements
 
-Сессия должна инициализироваться как `{ stack: [] }`. При конкурентной обработке апдейтов (runner, вебхуки) ставь `sequentialize` **до** session с тем же ключом.
+The session must be initialized as `{ stack: [] }`. With concurrent update processing (runner, webhooks) put `sequentialize` **before** session with the same key.
 
 ## Development
 
-Репозиторий — npm workspaces. Корень это сама библиотека, `examples/quiz` —
-отдельный пакет-потребитель, `examples/bot` входит в корневой проект.
+The repository uses npm workspaces. The root is the library itself, `examples/quiz` is a separate consumer package, `examples/bot` belongs to the root project.
 
 ```bash
 npm install
-npm run build            # обязателен после любой правки ядра
-npm run typecheck        # типы по всему репозиторию
-npm run test:all         # ядро + квиз, включая типовые тесты
+npm run build            # required after any core change
+npm run typecheck        # types across the repository
+npm run test:all         # core + quiz, including type tests
 ```
 
-**Почему `file:../..`, а не имя пакета.** Корневой пакет не является членом
-`workspaces` и сам на себя не линкуется: если объявить зависимость как
-`"@bionicsv/grammy-dialogs": "*"`, npm молча поставит копию из реестра, и пример
-будет проверять опубликованную версию вместо локальной. Поэтому зависимость
-объявлена через `file:../..` — это симлинк на корень.
+**Why `file:../..` instead of the package name.** The root package is not a member of `workspaces` and does not link to itself: declaring the dependency as `"@bionicsv/grammy-dialogs": "*"` makes npm silently install the registry copy, and the example would test the published version instead of the local one. Hence `file:../..` — a symlink to the root.
 
-**Зачем тогда workspaces.** Они поднимают общие зависимости (grammy, zod) в
-корневой `node_modules`, так что копия grammy ровно одна. Без этого симлинк
-давал бы две копии с разными версиями типов `Context` — и ошибки вида
-«missing properties: widgetQuery». Проверить: `npm ls grammy`, всё должно быть
-`deduped`.
+**Why workspaces then.** They hoist shared dependencies (grammy, zod) into the root `node_modules`, so there is exactly one copy of grammy. Without it the symlink produced two copies with different `Context` types and errors like "missing properties: widgetQuery". Check with `npm ls grammy` — everything should be `deduped`.
 
-**Почему нужен `npm run build`.** Пример резолвит пакет через `exports → dist`,
-исходники ядра для него невидимы. Правка `src/core` без пересборки не доедет до
-примера. После сборки в IDE может понадобиться **TypeScript: Restart TS Server**.
+**Why `npm run build` is needed.** The example resolves the package through `exports → dist`; core sources are invisible to it. Editing `src/core` without rebuilding will not reach the example. After building, your IDE may need **TypeScript: Restart TS Server**.
 
-**Про исключения в tsconfig.** `examples/quiz` исключён из корневого
-`tsconfig.json` — у него свои зависимости и свой typecheck. Не убирай это
-исключение: иначе пример компилируется дважды и получает чужие версии типов.
+**About tsconfig exclusions.** `examples/quiz` is excluded from the root `tsconfig.json` — it has its own dependencies and its own typecheck. Do not remove that exclusion: otherwise the example is compiled twice and picks up foreign type versions.
 
-**Типовые тесты** лежат в `tests/types.test-d.ts`. Vitest запущен в режиме
-`typecheck` (см. `vitest.config.ts`), поэтому `npm test` прогоняет и рантайм-тесты,
-и типовые — в отчёте они видны отдельной группой. Отдельно запускать `tsc` ради
-них не нужно; `npm run typecheck` остаётся для проверки `src` и `examples/bot`.
+**Type tests** live in `tests/types.test-d.ts`. Vitest runs in `typecheck` mode (see `vitest.config.ts`), so `npm test` runs both runtime and type tests — they appear as a separate group in the report. Running `tsc` separately for them is unnecessary; `npm run typecheck` remains for `src` and `examples/bot`.
 
-## Лицензия
+## License
 
 ISC
